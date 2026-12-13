@@ -144,4 +144,4 @@ run -all
 
 The 30 students of TE2002B.401, Robotics and Digital Systems Engineering, Tecnológico de Monterrey, Campus Querétaro. Thanks to our professors **Rick Swenson Durie** and **Pedro Nájera García**, and to Intel México for joining our final presentation.
 
-The original repository is [Matziaz/TE2002B](https://github.com/Matziaz/TE2002B), and the full history of everyone's commits is kept here.
+The original repository is [Matziaz/AES-Encryptor-Decryptor-VHDL](https://github.com/Matziaz/AES-Encryptor-Decryptor-VHDL), and the full history of everyone's commits is kept here.
