@@ -45,15 +45,39 @@ Every module has the same interface: `Clk`, `Rst`, `Enable`, a 128-bit `TxtIn` a
 
 ## Verification
 
-Each module has its own testbench, and we checked every intermediate state against the Rijndael Inspector.
+Each module has its own testbench, and we checked every intermediate state against the Rijndael Inspector. In each image, the top part shows the values from the Inspector and the bottom part shows our testbench waveform.
 
-| Key Schedule | AddRoundKey | SubBytes | ShiftRows |
-|---|---|---|---|
-| ![Key Schedule simulation](docs/img/sim_key_schedule.jpg) | ![AddRoundKey simulation](docs/img/sim_add_round_key.jpg) | ![SubBytes simulation](docs/img/sim_sub_bytes.jpg) | ![ShiftRows simulation](docs/img/sim_shift_rows.jpg) |
+**Key Schedule**
 
-| MixColumns | InvShiftRows | InvSubBytes | InvMixColumns |
-|---|---|---|---|
-| ![MixColumns simulation](docs/img/sim_mix_columns.jpg) | ![InvShiftRows simulation](docs/img/sim_inv_shift_rows.jpg) | ![InvSubBytes simulation](docs/img/sim_inv_sub_bytes.jpg) | ![InvMixColumns simulation](docs/img/sim_inv_mix_columns.jpg) |
+<img src="docs/img/verification/key_schedule.jpg" alt="Key Schedule simulation" width="100%">
+
+**AddRoundKey**
+
+<img src="docs/img/verification/add_round_key.jpg" alt="AddRoundKey simulation" width="100%">
+
+**SubBytes**
+
+<img src="docs/img/verification/sub_bytes.jpg" alt="SubBytes simulation" width="100%">
+
+**ShiftRows**
+
+<img src="docs/img/verification/shift_rows.jpg" alt="ShiftRows simulation" width="100%">
+
+**MixColumns**
+
+<img src="docs/img/verification/mix_columns.jpg" alt="MixColumns simulation" width="100%">
+
+**InvShiftRows**
+
+<img src="docs/img/verification/inv_shift_rows.jpg" alt="InvShiftRows simulation" width="100%">
+
+**InvSubBytes**
+
+<img src="docs/img/verification/inv_sub_bytes.jpg" alt="InvSubBytes simulation" width="100%">
+
+**InvMixColumns**
+
+<img src="docs/img/verification/inv_mix_columns.jpg" alt="InvMixColumns simulation" width="100%">
 
 The full designs were tested with the example from FIPS-197, Appendix B. The encryptor turns the plaintext into the expected ciphertext, and the decryptor turns that ciphertext back into the plaintext.
 
@@ -64,7 +88,7 @@ The full designs were tested with the example from FIPS-197, Appendix B. The enc
 | Ciphertext | `3925841d02dc09fbdc118597196a0b32` |
 
 <p align="center">
-  <img src="docs/img/final_test.jpg" alt="Final test: encryption and decryption testbench outputs matching the FIPS-197 vector" width="75%">
+  <img src="docs/img/verification/final_test.jpg" alt="Final test: encryption and decryption testbench outputs matching the FIPS-197 vector" width="100%">
 </p>
 
 ## Results on the FPGA
