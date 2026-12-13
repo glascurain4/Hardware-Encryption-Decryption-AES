@@ -1,142 +1,147 @@
-# TE2002B - Encriptador y Desencriptador AES
+# AES-128 Encryption and Decryption on an FPGA
 
-Este proyecto implementa un sistema de **encriptación** y **desencriptación** basado en el algoritmo AES (Advanced Encryption Standard). Está diseñado para procesar datos de manera segura, proporcionando módulos tanto para el cifrado como para el descifrado, optimizado para implementación en hardware mediante VHDL.
+A full AES-128 encryptor and decryptor written in VHDL for an Intel MAX 10 FPGA (DE10-Lite board). Each AES step is its own hardware module with a start/finish handshake, and a state machine runs them through the 10 rounds. Both designs pass the official FIPS-197 test vector in simulation and fit in about 12 % of the FPGA.
 
-## Características
+Built by a class of 30 students in *Design with Programmable Logic* (TE2002B.401) at Tecnológico de Monterrey, Campus Querétaro (Feb–Jun 2025), and presented to our professors and to the CTO and leadership team of Intel México.
 
-- **Encriptador**: Convierte texto plano en texto cifrado utilizando una clave secreta.
-- **Desencriptador**: Recupera el texto original a partir del texto cifrado utilizando la misma clave.
-- Basado en el estándar AES, ampliamente utilizado para la seguridad de datos.
-- Modular y escalable, diseñado para implementaciones en hardware mediante FPGA.
-- Compatible con Questa para simulación y Quartus para síntesis e implementación.
+<p align="center">
+  <img src="docs/img/presentation.gif" alt="Opening of the final presentation, streamed live with the project title slide on screen" width="440">
+  <img src="docs/img/aes_round.gif" alt="One AES round on the FIPS-197 test vector: AddRoundKey, SubBytes, ShiftRows, MixColumns and AddRoundKey, ending in the expected ciphertext" width="390">
+</p>
 
-## Estructura del Proyecto
+<p align="center"><sub>Left: opening of our final presentation (April 30, 2025). Right: what the hardware computes, one round of AES on the FIPS-197 test vector.</sub></p>
 
-El proyecto está organizado en los siguientes módulos VHDL:
+## How we split the work
 
-### **Encriptador**
+AES has a clean structure, so we split the class the same way: an **encryption team** and a **decryption team**, and inside each one a sub-team per module (Key Schedule, AddRoundKey, SubBytes / InvSubBytes, ShiftRows / InvShiftRows, MixColumns / InvMixColumns, state machine and top level). Every module was designed and tested on its own against the [Rijndael Inspector](https://www.cryptool.org/) before being integrated.
 
-Contiene los componentes necesarios para realizar el cifrado:
-- `AddRoundKey.vhd`: Realiza la operación de suma de clave de ronda.
-- `SubBytes.vhd`: Sustituye bytes según una tabla de sustitución (S-box).
-- `ShiftRows.vhd`: Desplaza las filas de la matriz de estado.
-- `MixColumns.vhd`: Mezcla las columnas de la matriz de estado.
-- `KeySchedule.vhd`: Genera las claves de ronda necesarias.
+## Architecture
 
-### **Desencriptador**
+<p align="center">
+  <img src="docs/img/architecture.jpg" alt="Decryptor architecture: the state machine drives Key Schedule, AddRoundKey, InvShiftRows, InvSubBytes and InvMixColumns through enable and finish signals" width="80%">
+</p>
 
-Incluye los componentes para realizar el descifrado:
-- `AddRoundKey.vhd`: Similar al módulo de encriptación, realiza la suma de clave de ronda.
-- `InvSubBytes.vhd`: Realiza la sustitución inversa de bytes.
-- `InvShiftRows.vhd`: Desplaza las filas de manera inversa.
-- `InvMixColumns.vhd`: Mezcla las columnas de manera inversa.
-- `KeySchedule.vhd`: Utiliza las claves de ronda generadas para el descifrado.
+Every module has the same interface: `Clk`, `Rst`, `Enable`, a 128-bit `TxtIn` and `TxtOut`, and a `Finish` flag. The state machine enables one module, waits for its `Finish`, and moves on. Multiplexers select which module's output feeds the next step and which round key is used.
 
-### **Archivo Principal**
+<p align="center">
+  <img src="docs/img/state_machine.jpg" alt="State machine connected to all AES modules, with the round order for encryption and decryption" width="80%">
+</p>
 
-- `Top.vhd`: Integra todos los módulos y define la estructura general del sistema.
+| | Encryption | Decryption |
+|---|---|---|
+| Initial round | AddRoundKey | AddRoundKey (last round key) |
+| Rounds 1–9 | SubBytes → ShiftRows → MixColumns → AddRoundKey | InvShiftRows → InvSubBytes → AddRoundKey → InvMixColumns |
+| Final round | SubBytes → ShiftRows → AddRoundKey | InvShiftRows → InvSubBytes → AddRoundKey |
 
-## Requisitos
+### Modules
 
-Para trabajar con este proyecto, necesitarás:
-- **Questa**: Para simulación y verificación de los componentes VHDL.
-- **Quartus Prime**: Para síntesis e implementación del diseño en FPGA.
-- Conocimientos básicos de diseño digital y del algoritmo AES.
-- FPGA compatible con Quartus para la implementación en hardware.
+| Module | What it does in hardware |
+|---|---|
+| Key Schedule | Expands the 128-bit key into 11 round keys (RotWord, S-box, Rcon, XOR) and stores them in a small memory addressed by round |
+| AddRoundKey | Splits state and key into 16 bytes and XORs them |
+| SubBytes / InvSubBytes | Looks up each of the 16 bytes in the S-box or inverse S-box, one byte per clock with a counter |
+| ShiftRows / InvShiftRows | Rotates rows 1, 2 and 3 by 1, 2 and 3 bytes, left for encryption and right for decryption |
+| MixColumns / InvMixColumns | Multiplies each column by the AES matrix in GF(2⁸), using a Galois field package for ×2, ×3 and the inverse coefficients |
 
-## Configuración del Entorno
+## Verification
 
-### Configuración de Questa
+Each module has its own testbench, and we checked every intermediate state against the Rijndael Inspector.
 
-1. **Instalación**:
-   - Asegúrate de tener instalado Questa Advanced Simulator.
-   - Verifica que la versión sea compatible con los archivos VHDL del proyecto.
+| Key Schedule | AddRoundKey | SubBytes | ShiftRows |
+|---|---|---|---|
+| ![Key Schedule simulation](docs/img/sim_key_schedule.jpg) | ![AddRoundKey simulation](docs/img/sim_add_round_key.jpg) | ![SubBytes simulation](docs/img/sim_sub_bytes.jpg) | ![ShiftRows simulation](docs/img/sim_shift_rows.jpg) |
 
-2. **Creación del Proyecto**:
-   - Abre Questa y crea un nuevo proyecto.
-   - Añade todos los archivos `.vhd` del proyecto.
-   - Define la jerarquía del diseño según la estructura del proyecto.
+| MixColumns | InvShiftRows | InvSubBytes | InvMixColumns |
+|---|---|---|---|
+| ![MixColumns simulation](docs/img/sim_mix_columns.jpg) | ![InvShiftRows simulation](docs/img/sim_inv_shift_rows.jpg) | ![InvSubBytes simulation](docs/img/sim_inv_sub_bytes.jpg) | ![InvMixColumns simulation](docs/img/sim_inv_mix_columns.jpg) |
 
-### Configuración de Quartus
+The full designs were tested with the example from FIPS-197, Appendix B. The encryptor turns the plaintext into the expected ciphertext, and the decryptor turns that ciphertext back into the plaintext.
 
-1. **Instalación**:
-   - Instala Intel Quartus Prime (versión recomendada: 22.1 o superior).
-   - Asegúrate de incluir el soporte para tu familia de FPGA específica.
+| | Value |
+|---|---|
+| Key | `2b7e151628aed2a6abf7158809cf4f3c` |
+| Plaintext | `3243f6a8885a308d313198a2e0370734` |
+| Ciphertext | `3925841d02dc09fbdc118597196a0b32` |
 
-2. **Creación del Proyecto**:
-   - Crea un nuevo proyecto en Quartus.
-   - Añade todos los archivos `.vhd` del proyecto.
-   - Especifica el dispositivo FPGA que utilizarás.
-   - Configura las asignaciones de pines según tu placa de desarrollo.
+<p align="center">
+  <img src="docs/img/final_test.jpg" alt="Final test: encryption and decryption testbench outputs matching the FIPS-197 vector" width="75%">
+</p>
 
-## Flujo de Trabajo
+## Results on the FPGA
 
-### Simulación con Questa
+Compiled in Quartus Prime Lite for the MAX 10 `10M50DAF672C7G`.
 
-1. **Compilación**:
-   ```
-   vcom -work work *.vhd
-   ```
+| | Encryptor | Decryptor |
+|---|---|---|
+| Logic elements | 6,132 / 49,760 (12 %) | 6,257 / 49,760 (13 %) |
+| Registers | 4,486 | 4,482 |
+| Pins | 403 / 500 | 400 / 500 |
+| Fmax of `Clk` (slow, 85 °C) | 122 MHz | 128 MHz |
 
-2. **Simulación**:
-   - Crea un testbench para cada módulo o para el sistema completo.
-   - Ejecuta la simulación:
-   ```
-   vsim -t ns work.testbench
-   ```
-   - Añade señales al visor de ondas para analizar el comportamiento.
-   - Ejecuta la simulación para el tiempo deseado:
-   ```
-   run 1000 ns
-   ```
+### Hardware vs. software
 
-### Implementación con Quartus
+We compared our VHDL design with AES implementations we wrote in Python and C++. The VHDL times are the latency of one block of our decryptor in simulation with a 10 ns clock. After optimizing the design (v2), one block takes 3,725 ns.
 
-1. **Análisis y Síntesis**:
-   - Inicia el proceso de compilación en Quartus.
-   - Revisa los informes de síntesis para identificar posibles problemas.
+| Implementation | Measured time | VHDL v2 is faster by |
+|---|---|---|
+| Python | 10.97 s | ~2.9 million × |
+| C++ | 1.729 s | ~460,000 × |
+| VHDL v1 | 5,110 ns | 1.37 × |
+| **VHDL v2** | **3,725 ns** | — |
 
-2. **Place & Route**:
-   - Ejecuta la asignación de pines y el enrutamiento.
-   - Verifica los informes de timing para asegurar que cumple con los requisitos.
+The software times are what we measured for our own scripts, including their overhead, so the ratios show the order of magnitude rather than a tuned benchmark.
 
-3. **Programación**:
-   - Conecta la FPGA a tu PC.
-   - Usa el programador de Quartus para cargar el archivo `.sof` generado.
+<p align="center">
+  <img src="docs/img/benchmark_fpga.jpg" alt="Simulation of the optimized decryptor finishing in 3725 ns next to its Quartus resource summary" width="48%">
+  <img src="docs/img/benchmark_table.jpg" alt="Speed comparison table between Python, C++ and both VHDL versions" width="48%">
+</p>
 
-## Ejemplo de Uso
+## Running it
 
-1. **Encriptación**:
-   - Proporciona un bloque de texto plano (16 bytes) como entrada.
-   - Define una clave secreta (16, 24 o 32 bytes, dependiendo de la implementación).
-   - El módulo encriptador procesará la entrada y generará el texto cifrado.
+Requirements: Intel Quartus Prime Lite (21.1 or newer) with MAX 10 support, and Questa or ModelSim – Intel FPGA Edition.
 
-2. **Desencriptación**:
-   - Alimenta el texto cifrado al módulo desencriptador.
-   - Proporciona la misma clave secreta utilizada para la encriptación.
-   - El módulo recuperará el texto plano original.
+1. Open `encryptor/AES_Encryption.qpf` or `decryptor/AES_Decryption.qpf` in Quartus.
+2. Run **Analysis & Synthesis** and **Fitter** to get the resource and timing reports.
+3. For the full simulation, go to *Tools → Run Simulation Tool → RTL Simulation*. Quartus launches Questa with `Top_tb.vhd`, which loads the FIPS-197 vector with a 10 ns clock.
+4. To test one module, compile it with its testbench from `module_tests/`, for example:
 
-## Verificación
+```
+vcom -2008 module_tests/ShiftRows.vhd module_tests/ShiftRows_tb.vhd
+vsim work.ShiftRows_tb
+run -all
+```
 
-Para verificar el correcto funcionamiento del sistema:
+## Limitations and future work
 
-1. **Simulación Funcional**:
-   - Ejecuta simulaciones en Questa con vectores de prueba conocidos del estándar AES.
-   - Verifica que las salidas coincidan con los resultados esperados.
+- **Wide I/O on pins.** The 128-bit plaintext, key and result are top-level ports, which uses about 80 % of the FPGA pins. A real system would load data over UART, SPI or a memory interface.
+- **Derived clocks.** Some internal flags are used as clocks, and Quartus reports them as separate clock domains. Moving everything to the main clock with enables would make timing cleaner.
+- **Sequential steps.** Modules work one after the other and some process one byte per clock. Pipelining the rounds or processing whole columns per cycle would raise throughput.
+- **AES-128 only.** The design does not support 192- or 256-bit keys.
 
-2. **Pruebas en Hardware**:
-   - Implementa el diseño en la FPGA usando Quartus.
-   - Utiliza herramientas de depuración como Signal Tap Logic Analyzer para monitorear señales internas.
-   - Compara los resultados con los obtenidos en simulación.
+## Repository structure
 
-## Licencia
+```
+├── encryptor/
+│   ├── Top.vhd                # top level: state machine, modules, muxes
+│   ├── StateMach.vhd          # round control
+│   ├── KeySchedule.vhd, Keyprocessor.vhd, Keymem.vhd, SubBytesKey.vhd, Rcon.vhd
+│   ├── AddRoundKey.vhd, SubBytes.vhd, SBox.vhd, ShiftRows.vhd, MixColumns.vhd
+│   ├── GaloisPackage.vhd, Mux.vhd, Mux2to1.vhd, DeMux.vhd
+│   ├── Top_tb.vhd             # full encryption testbench (FIPS-197)
+│   ├── AES_Encryption.qpf/.qsf
+│   └── module_tests/          # standalone modules with their testbenches
+├── decryptor/                 # same layout with the inverse modules
+└── docs/
+    ├── img/                   # images used in this README
+    └── report_es.pdf          # project report (Spanish)
+```
 
-Este proyecto está bajo la licencia MIT. Consulta el archivo `LICENSE` para más detalles.
+## Team
 
-## Créditos
+<p align="center">
+  <img src="docs/img/class_photo.jpg" alt="The TE2002B.401 class on campus" width="85%">
+</p>
 
-Desarrollado como parte del curso **TE2002B**. Todos los derechos reservados.
+The 30 students of TE2002B.401, Robotics and Digital Systems Engineering, Tecnológico de Monterrey, Campus Querétaro. Thanks to our professors **Rick Swenson Durie** and **Pedro Nájera García**, and to Intel México for joining our final presentation.
 
----
-
-¡Gracias por usar este proyecto!
+The original repository is [Matziaz/TE2002B](https://github.com/Matziaz/TE2002B), and the full history of everyone's commits is kept here.
